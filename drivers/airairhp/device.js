@@ -563,9 +563,9 @@ class AirAirHPDevice extends Device {
 		// ---- airco not reachable: mark the device unavailable after 3 missed updates in a row
 		if (control_info === 'ctrlerr_offline') {
 			this.missedUpdates = (this.missedUpdates || 0) + 1;
-			this.log('Airco did not answer, missed updates:', this.missedUpdates);
+			this.log('Airco did not answer, missed updates:', this.missedUpdates, control_response);
 			if (this.missedUpdates === 3) {
-				this.setUnavailable(this.homey.__('error.offline'))
+				this.setUnavailable(`${this.homey.__('error.offline')} (${control_response})`)
 				.catch(this.error);
 			}
 			return Promise.resolve();
