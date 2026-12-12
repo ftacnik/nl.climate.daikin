@@ -165,6 +165,7 @@ class AirAirHPHKDevice extends Device {
 		this.setWarning('Control update failed (parse err)');
 		return Promise.resolve();
 	}
+	if (control_info === 'ctrlerr_offline') return Promise.resolve(); // airco did not answer
 
     // ---- power status
     const apow = Number(control_info[1]);
@@ -228,6 +229,7 @@ class AirAirHPHKDevice extends Device {
 		this.setWarning('Sensor update failed (parse err)');
 		return Promise.resolve();
 	}
+	if (sensor_info === 'sensorerr_offline') return Promise.resolve(); // airco did not answer
 
 	// ---- update temperature readings
     const inside = parseFloat(sensor_info[1]); //was >> Number(sensor_info[1]); // Note that parseFloat >> 10.0 = 10, 10.45 = 10.45!!

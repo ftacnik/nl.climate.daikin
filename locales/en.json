@@ -19,5 +19,8 @@
             "adapterairairhp": "Daikin's latest (communication) protocol will be used to communicate with the airconditioner. As necessary change this setting after pairing is completed in the advanced settings menu.",
             "adapterairairhphk": "Daikin's latest (communication) protocol will be used to communicate with the airconditioner. As necessary change this setting after pairing is completed in the advanced settings menu."
         }
+    },
+    "error": {
+        "offline": "The airco does not respond. Check its power and WiFi connection."
     }
 }

@@ -10,6 +10,47 @@ class AirAirHPDevice extends Device {
 		this.log('>>>onInit device airairhp');
 		super.onInit();
 
+		// first hide the controls this airco model does not have, then start as usual
+		this.adaptToModel()
+			.catch(this.error)
+			.then(() => this.initAirco());
+	}
+
+	// Remove / reduce capabilities that do nothing on this airco model (e.g. ducted units have no
+	// louvres, no special modes and only 3 fan speeds). Nothing is changed when the airco cannot be asked.
+	adaptToModel() {
+		const ip = this.getSettings().ip;
+
+		return new Promise((resolve) => util.request_features(ip, resolve))
+			.then(async (features) => {
+				this.log('Airco features:', features);
+				if (!features) return;
+
+				if (!features.fanDirection && this.hasCapability('fan_direction')) {
+					await this.removeCapability('fan_direction');
+				}
+				if (!features.specialModes) {
+					for (const capability of ['special_mode_eco', 'special_mode_pwr', 'special_mode_str']) {
+						if (this.hasCapability(capability)) await this.removeCapability(capability);
+					}
+					if (this.getSettings().spmode !== 0) await this.setSettings({ spmode: 0 });
+				}
+				if (features.fanRates && this.hasCapability('fan_rate')) {
+					const titles = {
+						auto: { en: 'Auto', nl: 'Auto' },
+						quiet: { en: 'Quiet', nl: 'Stil' },
+						level1: { en: 'Low', nl: 'Laag' },
+						level3: { en: 'Medium', nl: 'Midden' },
+						level5: { en: 'High', nl: 'Hoog' },
+					};
+					await this.setCapabilityOptions('fan_rate', {
+						values: features.fanRates.map((id) => ({ id, title: titles[id] })),
+					});
+				}
+			});
+	}
+
+	initAirco() {
 		let device = this; // We're in a Device instance
 		let tokens = {};
 		let state = {};
@@ -185,7 +226,7 @@ class AirAirHPDevice extends Device {
 			.catch(this.error);
 
 		this.registerCapabilityListener('fan_rate', this.onCapabilityFanRate.bind(this));
-		this.registerCapabilityListener('fan_direction', this.onCapabilityFanDir.bind(this));
+		if (this.hasCapability('fan_direction')) this.registerCapabilityListener('fan_direction', this.onCapabilityFanDir.bind(this));
 		this.registerCapabilityListener('target_temperature', this.onCapabilityAircoTemp.bind(this));
 		this.registerCapabilityListener('measure_temperature.inside', this.onCapabilityMeasureTemperature.bind(this));
 		this.registerCapabilityListener('measure_temperature.outside', this.onCapabilityMeasureTemperature.bind(this));
@@ -519,6 +560,21 @@ class AirAirHPDevice extends Device {
 			this.setWarning('Control update failed (parse err)');
 			return Promise.resolve();
 		}
+		// ---- airco not reachable: mark the device unavailable after 3 missed updates in a row
+		if (control_info === 'ctrlerr_offline') {
+			this.missedUpdates = (this.missedUpdates || 0) + 1;
+			this.log('Airco did not answer, missed updates:', this.missedUpdates);
+			if (this.missedUpdates === 3) {
+				this.setUnavailable(this.homey.__('error.offline'))
+				.catch(this.error);
+			}
+			return Promise.resolve();
+		}
+		if (this.missedUpdates >= 3) {
+			this.setAvailable()
+			.catch(this.error);
+		}
+		this.missedUpdates = 0;
 
 		// ---- power status
 		const apow = Number(control_info[1]);
@@ -846,6 +902,7 @@ class AirAirHPDevice extends Device {
 			this.setWarning('Sensor update failed (parse err)');
 			return Promise.resolve();
 		}
+		if (sensor_info === 'sensorerr_offline') return Promise.resolve(); // handled by the control update
 
 		// ---- update temperature readings
 		var oldInsideTemperature = this.getState()['measure_temperature.inside'];
