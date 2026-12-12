@@ -355,7 +355,7 @@ class AirAirHPDevice extends Device {
 		this.log('>>>onCapabilityFanRate');
 
 		this.log('fan rate:', fan_rate);
-		if (this.hasCapability('fan_rate') ) {
+		if (this.hasCapability('fan_rate') && fan_rate !== undefined) {
 			this.setCapabilityValue('fan_rate', fan_rate)
 			.catch(this.error);
 		}
@@ -760,7 +760,8 @@ class AirAirHPDevice extends Device {
 		// ---- temperature
 		const atemp = Number(control_info[4]);
 		this.log('target temperature °C:', atemp);
-		if (this.hasCapability('target_temperature') ) {
+		// fan and dry mode have no target temperature ("--" or "M"), keep the last known value
+		if (this.hasCapability('target_temperature') && !Number.isNaN(atemp)) {
 			this.setCapabilityValue('target_temperature', atemp)
 			.catch(this.error);
 		}
